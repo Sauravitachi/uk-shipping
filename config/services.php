@@ -37,4 +37,16 @@ return [
         ],
     ],
 
+    'ideal_postcodes' => [
+        'key' => env('IDEAL_POSTCODES_API_KEY'),
+        'base_url' => env('IDEAL_POSTCODES_BASE_URL', 'https://api.ideal-postcodes.co.uk/v1'),
+        'timeout_seconds' => (int) env('IDEAL_POSTCODES_TIMEOUT_SECONDS', 2),
+    ],
+
+    'shippo' => [
+        'key' => env('SHIPPO_API_KEY'),
+        'base_url' => env('SHIPPO_BASE_URL', 'https://api.goshippo.com'),
+        'timeout_seconds' => (int) env('SHIPPO_TIMEOUT_SECONDS', 3),
+    ],
+
 ];
