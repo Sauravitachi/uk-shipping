@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\ShippingLabelController;
+use App\Http\Controllers\TrackingController;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
 
@@ -10,7 +11,7 @@ Route::view('/', 'welcome')->name('home');
 
 Volt::route('quotes', 'pages.quotes')->name('quotes');
 Volt::route('track', 'pages.track-search')->name('track.index');
-Volt::route('track/{shipment:order_ref}', 'pages.track-show')->name('track.show');
+Route::get('track/{shipment:order_ref}', [TrackingController::class, 'show'])->name('track.show');
 
 Route::middleware('auth')->group(function (): void {
     Volt::route('book', 'pages.book')->name('book');

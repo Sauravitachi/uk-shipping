@@ -47,6 +47,13 @@ return [
         'key' => env('SHIPPO_API_KEY'),
         'base_url' => env('SHIPPO_BASE_URL', 'https://api.goshippo.com'),
         'timeout_seconds' => (int) env('SHIPPO_TIMEOUT_SECONDS', 3),
+        'webhook_secret' => env('SHIPPO_WEBHOOK_SECRET'),
+    ],
+
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
 
 ];

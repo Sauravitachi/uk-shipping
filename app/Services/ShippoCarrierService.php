@@ -7,13 +7,14 @@ namespace App\Services;
 use App\Contracts\CarrierInterface;
 use App\DTOs\CarrierQuoteDTO;
 use App\DTOs\QuoteRequestDTO;
+use App\Enums\ShipmentStatus;
 use App\Models\Shipment;
 use App\Support\RateCalculator;
 use App\Support\UKZoneHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use LogicException;
+use RuntimeException;
 use Throwable;
 
 class ShippoCarrierService implements CarrierInterface
@@ -159,9 +160,52 @@ class ShippoCarrierService implements CarrierInterface
     /**
      * {@inheritDoc}
      */
-    public function purchaseLabel(Shipment $shipment, string $rateId): array
+    public function purchaseLabel(Shipment $shipment, ?string $rateId = null): array
     {
-        throw new LogicException('Label purchase is scheduled for Phase 3.');
+        $resolvedRateId = $rateId ?? (string) $shipment->rate_id;
+        if ($resolvedRateId === '') {
+            throw new RuntimeException("Missing rate_id for shipment {$shipment->order_ref}.");
+        }
+
+        $baseUrl = rtrim((string) config('services.shippo.base_url', 'https://api.goshippo.com'), '/');
+        $apiKey = (string) config('services.shippo.key', '');
+        $timeoutSeconds = min(3, max(1, (int) config('services.shippo.timeout_seconds', 3)));
+
+        $response = Http::timeout($timeoutSeconds)
+            ->withHeaders([
+                'Authorization' => 'ShippoToken '.$apiKey,
+                'Idempotency-Key' => $shipment->idempotency_key,
+            ])
+            ->acceptJson()
+            ->post($baseUrl.'/transactions/', [
+                'rate' => $resolvedRateId,
+                'label_file_type' => 'PDF',
+                'async' => false,
+                'metadata' => $shipment->order_ref,
+            ]);
+
+        if ($response->failed()) {
+            throw new RuntimeException(
+                "Shippo label purchase failed with HTTP {$response->status()} for {$shipment->order_ref}."
+            );
+        }
+
+        $status = strtoupper((string) $response->json('status', ''));
+        $labelUrl = trim((string) $response->json('label_url', ''));
+        $trackingNumber = trim((string) $response->json('tracking_number', ''));
+        $transactionId = trim((string) $response->json('object_id', ''));
+
+        if ($status !== 'SUCCESS' || $labelUrl === '' || $trackingNumber === '') {
+            throw new RuntimeException(
+                "Shippo transaction incomplete for {$shipment->order_ref} (status: {$status})."
+            );
+        }
+
+        return [
+            'tracking_number' => $trackingNumber,
+            'label_url' => $labelUrl,
+            'transaction_id' => $transactionId,
+        ];
     }
 
     /**
@@ -169,7 +213,49 @@ class ShippoCarrierService implements CarrierInterface
      */
     public function parseWebhook(array $payload, ?string $signature = null): array
     {
-        throw new LogicException('Webhook parsing is scheduled for Phase 3.');
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        $trackingStatus = is_array($data['tracking_status'] ?? null) ? $data['tracking_status'] : $data;
+
+        $trackingNumber = trim((string) ($data['tracking_number'] ?? $payload['tracking_number'] ?? ''));
+        $rawStatus = strtoupper(trim((string) ($trackingStatus['status'] ?? $payload['status'] ?? 'TRANSIT')));
+
+        $status = match ($rawStatus) {
+            'PRE_TRANSIT', 'LABEL_CREATED', 'LABEL_GENERATED' => ShipmentStatus::LabelGenerated,
+            'OUT_FOR_DELIVERY' => ShipmentStatus::OutForDelivery,
+            'DELIVERED' => ShipmentStatus::Delivered,
+            'FAILURE', 'RETURNED', 'FAILED' => ShipmentStatus::Failed,
+            default => ShipmentStatus::InTransit,
+        };
+
+        $location = null;
+        if (is_array($trackingStatus['location'] ?? null)) {
+            $locParts = array_filter([
+                trim((string) ($trackingStatus['location']['city'] ?? '')),
+                trim((string) ($trackingStatus['location']['state'] ?? '')),
+                trim((string) ($trackingStatus['location']['country'] ?? '')),
+            ]);
+            $location = $locParts !== [] ? implode(', ', $locParts) : null;
+        } elseif (is_string($trackingStatus['location'] ?? null) && trim($trackingStatus['location']) !== '') {
+            $location = trim($trackingStatus['location']);
+        }
+
+        $occurredAt = trim((string) ($trackingStatus['status_date'] ?? $payload['occurred_at'] ?? ''));
+        if ($occurredAt === '') {
+            $occurredAt = now()->toIso8601String();
+        }
+
+        $eventId = trim((string) ($payload['event_id'] ?? $trackingStatus['object_id'] ?? ''));
+        if ($eventId === '') {
+            $eventId = hash('sha256', (string) json_encode($payload));
+        }
+
+        return [
+            'event_id' => $eventId,
+            'tracking_number' => $trackingNumber,
+            'status' => $status,
+            'location' => $location,
+            'occurred_at' => $occurredAt,
+        ];
     }
 
     /**

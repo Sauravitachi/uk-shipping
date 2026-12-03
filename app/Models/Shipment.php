@@ -30,13 +30,17 @@ class Shipment extends Model
         'to_address_id',
         'carrier',
         'service_name',
+        'rate_id',
         'weight_grams',
         'length_cm',
         'width_cm',
         'height_cm',
         'quoted_price_pence',
+        'stripe_payment_intent_id',
         'tracking_number',
         'label_s3_path',
+        'customs_description',
+        'customs_value_pence',
         'status',
     ];
 
@@ -79,6 +83,7 @@ class Shipment extends Model
             'width_cm' => 'integer',
             'height_cm' => 'integer',
             'quoted_price_pence' => 'integer',
+            'customs_value_pence' => 'integer',
             'status' => ShipmentStatus::class,
         ];
     }

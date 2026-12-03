@@ -6,6 +6,7 @@ namespace App\Contracts;
 
 use App\DTOs\CarrierQuoteDTO;
 use App\DTOs\QuoteRequestDTO;
+use App\Enums\ShipmentStatus;
 use App\Models\Shipment;
 
 interface CarrierInterface
@@ -18,17 +19,23 @@ interface CarrierInterface
     public function getRates(QuoteRequestDTO $request): array;
 
     /**
-     * Purchase a carrier shipping label for a paid shipment (Phase 3).
+     * Purchase a carrier shipping label for a paid shipment.
      *
-     * @return array<string, mixed>
+     * @return array{tracking_number: string, label_url: string, transaction_id: string}
      */
-    public function purchaseLabel(Shipment $shipment, string $rateId): array;
+    public function purchaseLabel(Shipment $shipment, ?string $rateId = null): array;
 
     /**
-     * Parse and verify an incoming carrier tracking webhook payload (Phase 3).
+     * Parse and normalize an incoming carrier tracking webhook payload.
      *
      * @param  array<string, mixed>  $payload
-     * @return array<string, mixed>
+     * @return array{
+     *     event_id: string,
+     *     tracking_number: string,
+     *     status: ShipmentStatus,
+     *     location: ?string,
+     *     occurred_at: string
+     * }
      */
     public function parseWebhook(array $payload, ?string $signature = null): array;
 }
