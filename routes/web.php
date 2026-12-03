@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\LabelDownloadController;
 use App\Http\Controllers\ShippingLabelController;
 use App\Http\Controllers\TrackingController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,9 @@ Route::get('track/{shipment:order_ref}', [TrackingController::class, 'show'])->n
 Route::middleware('auth')->group(function (): void {
     Volt::route('book', 'pages.book')->name('book');
     Route::get('labels/{shipment:order_ref}', ShippingLabelController::class)->name('labels.download');
+    Route::get('shipments/{shipment:order_ref}/label', LabelDownloadController::class)
+        ->middleware('can:view,shipment')
+        ->name('shipments.label');
 });
 
 Route::view('dashboard', 'dashboard')
