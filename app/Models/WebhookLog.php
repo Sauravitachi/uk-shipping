@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Database\Factories\WebhookLogFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
 class WebhookLog extends Model
 {
     /** @use HasFactory<WebhookLogFactory> */
-    use HasFactory;
+    use HasFactory, MassPrunable;
 
     /**
      * The attributes that are mass assignable.
@@ -36,5 +38,13 @@ class WebhookLog extends Model
             'payload' => 'array',
             'processed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Get the prunable model query for webhook logs older than 90 days.
+     */
+    public function prunable(): Builder
+    {
+        return static::query()->where('created_at', '<=', now()->subDays(90));
     }
 }

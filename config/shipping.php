@@ -19,4 +19,8 @@ return [
     'rate_limits' => [
         'quotes_per_minute' => (int) env('QUOTES_RATE_LIMIT_PER_MINUTE', 30),
     ],
+
+    'alerts' => [
+        'admin_email' => env('SHIPPING_ADMIN_ALERT_EMAIL', 'ops@freightlinecarriers.co.uk'),
+    ],
 ];

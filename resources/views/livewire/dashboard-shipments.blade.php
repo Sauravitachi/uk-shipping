@@ -24,27 +24,26 @@ new class extends Component
     {
         $user = Auth::user();
 
-        $baseQuery = Shipment::query()->where('user_id', $user->id);
+        $stats = Shipment::query()
+            ->where('user_id', $user->id)
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN status IN (?, ?, ?, ?) THEN 1 ELSE 0 END), 0) as active_count, '.
+                'COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as delivered_count, '.
+                'COALESCE(SUM(CASE WHEN status != ? THEN quoted_price_pence ELSE 0 END), 0) as total_spent_pence',
+                [
+                    ShipmentStatus::Paid->value,
+                    ShipmentStatus::LabelGenerated->value,
+                    ShipmentStatus::InTransit->value,
+                    ShipmentStatus::OutForDelivery->value,
+                    ShipmentStatus::Delivered->value,
+                    ShipmentStatus::Draft->value,
+                ]
+            )
+            ->first();
 
-        $activeCount = (clone $baseQuery)
-            ->whereIn('status', [
-                ShipmentStatus::Paid->value,
-                ShipmentStatus::LabelGenerated->value,
-                ShipmentStatus::InTransit->value,
-                ShipmentStatus::OutForDelivery->value,
-            ])
-            ->count();
-
-        $deliveredCount = (clone $baseQuery)
-            ->where('status', ShipmentStatus::Delivered->value)
-            ->count();
-
-        $totalSpentPence = (int) (clone $baseQuery)
-            ->whereNot('status', ShipmentStatus::Draft->value)
-            ->sum('quoted_price_pence');
-
-        $shipments = (clone $baseQuery)
-            ->with(['fromAddress', 'toAddress'])
+        $shipments = Shipment::query()
+            ->where('user_id', $user->id)
+            ->with(['fromAddress', 'toAddress', 'latestTrackingEvent'])
             ->when($this->search !== '', function ($query): void {
                 $term = '%'.trim($this->search).'%';
                 $query->where(function ($sub) use ($term): void {
@@ -58,12 +57,12 @@ new class extends Component
                 });
             })
             ->latest()
-            ->paginate(10);
+            ->paginate(15);
 
         return [
-            'activeCount' => $activeCount,
-            'deliveredCount' => $deliveredCount,
-            'totalSpentFormatted' => CarrierQuoteService::formatPence($totalSpentPence),
+            'activeCount' => (int) ($stats?->active_count ?? 0),
+            'deliveredCount' => (int) ($stats?->delivered_count ?? 0),
+            'totalSpentFormatted' => CarrierQuoteService::formatPence((int) ($stats?->total_spent_pence ?? 0)),
             'shipments' => $shipments,
         ];
     }
@@ -147,6 +146,11 @@ new class extends Component
                                 </td>
                                 <td class="px-5 py-4">
                                     <x-status-badge :status="$shipment->status" />
+                                    @if ($shipment->latestTrackingEvent)
+                                        <span class="mt-1 block text-xs text-[#475569]">
+                                            {{ $shipment->latestTrackingEvent->location ?? 'UK Network' }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="px-5 py-4 text-right font-mono font-semibold tabular-nums text-[#0F2942]">
                                     {{ \App\Services\CarrierQuoteService::formatPence((int) ($shipment->quoted_price_pence ?? 0)) }}
@@ -155,12 +159,12 @@ new class extends Component
                                     <a href="{{ route('track.show', $shipment) }}" wire:navigate class="text-[#0F2942] hover:text-[#E85D3F]">
                                         Track
                                     </a>
-                                    <a href="{{ route('labels.download', $shipment) }}" class="text-[#0D9488] hover:underline">
+                                    <a href="{{ route('shipments.label', $shipment) }}" class="text-[#0D9488] hover:underline">
                                         Download Label
                                     </a>
                                     <a
                                         href="{{ route('quotes', [
-                                            'from' => $shipment->fromAddress?->postcode ?? 'SW1A 1AA',
+                                            'from' => $shipment->fromAddress?->postcode ?? 'CV34 6UW',
                                             'to' => $shipment->toAddress?->postcode ?? 'M1 1AE',
                                             'weight' => $shipment->weight_grams,
                                             'length' => $shipment->length_cm,

@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Contracts\CarrierInterface;
 use App\Enums\ShipmentStatus;
+use App\Events\LabelGenerationFailed;
 use App\Mail\ShipmentLabelReadyMail;
 use App\Models\Shipment;
 use Illuminate\Bus\Queueable;
@@ -90,9 +91,13 @@ class GenerateShippingLabelJob implements ShouldQueue
             ]);
         }
 
+        $orderRef = $shipment?->order_ref ?? "shipment-{$this->shipmentId}";
+
         Log::critical('Shipping label generation failed after retries.', [
-            'order_ref' => $shipment?->order_ref,
+            'order_ref' => $orderRef,
             'error' => $exception->getMessage(),
         ]);
+
+        LabelGenerationFailed::dispatch($orderRef, $exception->getMessage());
     }
 }

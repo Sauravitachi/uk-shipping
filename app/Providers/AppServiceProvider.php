@@ -9,6 +9,7 @@ use App\Models\Shipment;
 use App\Policies\ShipmentPolicy;
 use App\Services\ShippoCarrierService;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Model::preventLazyLoading(! $this->app->isProduction());
+
         Gate::policy(Shipment::class, ShipmentPolicy::class);
 
         RateLimiter::for('quotes', function (Request $request): Limit {
