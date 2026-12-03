@@ -52,7 +52,8 @@ class ProcessTrackingWebhookJob implements ShouldQueue
             }
 
             $newStatus = $parsed['status'];
-            $occurredAt = Carbon::parse($parsed['occurred_at']);
+            $occurredAt = Carbon::parse($parsed['occurred_at'])
+                ->timezone((string) config('app.timezone', 'Europe/London'));
 
             $duplicateExists = TrackingEvent::query()
                 ->where('shipment_id', $shipment->id)

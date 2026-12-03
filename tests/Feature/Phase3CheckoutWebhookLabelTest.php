@@ -12,6 +12,7 @@ use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Models\WebhookLog;
 use App\Services\StripePaymentService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -206,7 +207,8 @@ test('generate shipping label job purchases label idempotently, saves to private
         ->and($shipment->label_s3_path)->toBe($expectedPath);
 
     Storage::disk('s3')->assertExists($expectedPath);
-    expect(Storage::disk('s3')->getVisibility($expectedPath))->toBe('private');
+    expect(Storage::disk('s3')->get($expectedPath))->toBe('%PDF-1.4 sample binary')
+        ->and(config('filesystems.disks.s3.visibility'))->toBe('private');
 
     Mail::assertQueued(ShipmentLabelReadyMail::class, function (ShipmentLabelReadyMail $mail) use ($shipment): bool {
         return $mail->shipment->is($shipment)
@@ -292,7 +294,7 @@ test('public tracking page hides internal id and s3 path while showing london ti
     TrackingEvent::factory()->for($shipment)->create([
         'status' => ShipmentStatus::InTransit->value,
         'location' => 'Warwick Hub',
-        'occurred_at' => '2026-07-01T12:00:00Z', // UTC -> 13:00 BST in Europe/London
+        'occurred_at' => Carbon::create(2026, 7, 1, 12, 0, 0, 'UTC')->timezone('Europe/London'),
     ]);
 
     $this->get(route('track.show', $shipment))
