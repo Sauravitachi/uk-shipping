@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -33,6 +34,9 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'is_admin' => false,
+            'role' => UserRole::Client,
+            'company_id' => null,
+            'phone' => '+4477009'.fake()->numerify('#####'),
         ];
     }
 
@@ -53,6 +57,27 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_admin' => true,
+            'role' => UserRole::Admin,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a freight dispatcher.
+     */
+    public function dispatcher(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::Dispatcher,
+        ]);
+    }
+
+    /**
+     * Indicate that the user is a B2B account manager.
+     */
+    public function accountManager(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => UserRole::AccountManager,
         ]);
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnsureHorizonAccess;
 use Illuminate\Support\Str;
 
 return [
@@ -86,7 +86,7 @@ return [
     |
     */
 
-    'middleware' => ['web', EnsureUserIsAdmin::class],
+    'middleware' => ['web', EnsureHorizonAccess::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -101,6 +101,8 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis:sla-alerts' => 15,
+        'redis:documents' => 60,
         'redis:labels' => 60,
         'redis:webhooks' => 30,
     ],
@@ -216,6 +218,34 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+        'supervisor-sla-alerts' => [
+            'connection' => 'redis',
+            'queue' => ['sla-alerts'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'maxProcesses' => 2,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 3,
+            'backoff' => [5, 15, 30],
+            'timeout' => 30,
+            'nice' => -5,
+        ],
+        'supervisor-documents' => [
+            'connection' => 'redis',
+            'queue' => ['documents'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 4,
+            'backoff' => [10, 30, 90],
+            'timeout' => 60,
+            'nice' => 0,
+        ],
         'supervisor-labels' => [
             'connection' => 'redis',
             'queue' => ['labels'],
@@ -253,6 +283,16 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'supervisor-sla-alerts' => [
+                'maxProcesses' => 5,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
+            'supervisor-documents' => [
+                'maxProcesses' => 10,
+                'balanceMaxShift' => 1,
+                'balanceCooldown' => 3,
+            ],
             'supervisor-labels' => [
                 'maxProcesses' => 10,
                 'balanceMaxShift' => 1,
@@ -268,6 +308,12 @@ return [
         'local' => [
             'supervisor-default' => [
                 'maxProcesses' => 3,
+            ],
+            'supervisor-sla-alerts' => [
+                'maxProcesses' => 2,
+            ],
+            'supervisor-documents' => [
+                'maxProcesses' => 2,
             ],
             'supervisor-labels' => [
                 'maxProcesses' => 2,
